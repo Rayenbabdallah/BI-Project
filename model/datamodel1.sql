@@ -1,5 +1,6 @@
 
 SET GLOBAL local_infile = 1;
+SHOW VARIABLES LIKE 'local_infile';
 
 CREATE DATABASE IF NOT EXISTS stock_bi;
 
@@ -30,7 +31,7 @@ LOAD DATA LOCAL INFILE 'C:/Users/rayen/Desktop/BI project/clean_data.csv'
 INTO TABLE staging_clean_data
 FIELDS TERMINATED BY ','
 ENCLOSED BY '"'
-LINES TERMINATED BY '\n'
+LINES TERMINATED BY '\r\n'
 IGNORE 1 ROWS
 (symbol, company_name, sector, industry, market_cap, beta, dividend_yield,
  pe_ratio, pb_ratio, ps_ratio, @date,
@@ -165,3 +166,4 @@ DROP TABLE staging_clean_data;
 
 
 SELECT * FROM dim_metricgroup ;
+SELECT * FROM dim_company ;

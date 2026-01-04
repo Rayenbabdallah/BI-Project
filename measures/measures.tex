@@ -1,0 +1,145 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{geometry}
+\geometry{margin=1in}
+
+\begin{document}
+
+\section{Measure Definitions}
+
+This section defines all analytical measures implemented across the Executive, Deep Dive, and Company Drill-Through dashboards. Measures are computed from the \texttt{Fact\_StockPrices} fact table and related dimensions using a star schema design. All measures dynamically respond to date, sector, and company filters.
+
+\subsection{Price and Trend Measures}
+
+\textbf{Adjusted Close Price} \\
+Adjusted closing price accounting for dividends and stock splits. This measure is used as the base price series for return and risk calculations.
+\[
+AdjClose_t
+\]
+
+\textbf{Moving Average (20-Day) -- MA20} \\
+Arithmetic mean of the closing price over the last 20 trading days. Used as a short-term trend indicator.
+\[
+MA_{20}(t) = \frac{1}{20} \sum_{i=0}^{19} Close_{t-i}
+\]
+
+\textbf{Moving Average (50-Day) -- MA50} \\
+Arithmetic mean of the closing price over the last 50 trading days. Used as a medium-term trend indicator.
+\[
+MA_{50}(t) = \frac{1}{50} \sum_{i=0}^{49} Close_{t-i}
+\]
+
+\subsection{Return Measures}
+
+\textbf{Daily Return} \\
+Percentage change in adjusted close price relative to the previous trading day.
+\[
+R_t = \frac{AdjClose_t - AdjClose_{t-1}}{AdjClose_{t-1}}
+\]
+
+\textbf{Year-to-Date Return (YTD)} \\
+Return from the first trading day of the selected year to the most recent available date.
+\[
+YTD = \frac{AdjClose_{end} - AdjClose_{start\_year}}{AdjClose_{start\_year}}
+\]
+
+\textbf{Cumulative Return} \\
+Total compounded return over the selected analysis period.
+\[
+Cumulative\ Return = \prod_{t=1}^{T} (1 + R_t) - 1
+\]
+
+\textbf{Compound Annual Growth Rate (CAGR)} \\
+Annualized growth rate assuming compounding over the selected period.
+\[
+CAGR = \left( \frac{AdjClose_{end}}{AdjClose_{start}} \right)^{\frac{1}{Years}} - 1
+\]
+
+\subsection{Risk Measures}
+
+\textbf{Rolling Volatility (30-Day)} \\
+Annualized standard deviation of daily returns computed over a rolling window of 30 trading days.
+\[
+\sigma_{30D} = \sqrt{252} \times \sqrt{\frac{1}{30} \sum_{i=1}^{30} (R_i - \bar{R})^2}
+\]
+
+\textbf{Sharpe Ratio (Annualized)} \\
+Risk-adjusted return relative to a fixed risk-free rate of 3.6\%.
+\[
+Sharpe = \frac{Annual\ Return - 0.036}{Annualized\ Volatility}
+\]
+
+\textbf{Maximum Drawdown} \\
+Largest percentage decline from a historical peak price to a subsequent trough during the selected period.
+\[
+Max\ Drawdown = \max \left( \frac{Peak - Trough}{Peak} \right)
+\]
+
+\subsection{Trading Activity and Market Behavior}
+
+\textbf{Trading Volume} \\
+Total number of shares traded during a given period.
+\[
+Volume_t
+\]
+
+\textbf{Intraday Range (High -- Low)} \\
+Difference between the daily high and low prices.
+\[
+Range_t = High_t - Low_t
+\]
+
+\subsection{Valuation Measures}
+
+\textbf{Price-to-Earnings Ratio (P/E)} \\
+Market price relative to earnings per share. Displayed as an average over the selected period.
+\[
+P/E = \frac{Price}{Earnings}
+\]
+
+\textbf{Price-to-Book Ratio (P/B)} \\
+Market value relative to book value of equity.
+\[
+P/B = \frac{Market\ Value}{Book\ Value}
+\]
+
+\textbf{Price-to-Sales Ratio (P/S)} \\
+Market value relative to company revenue.
+\[
+P/S = \frac{Market\ Value}{Sales}
+\]
+
+\textbf{Dividend Yield} \\
+Annual dividend payments as a percentage of stock price.
+\[
+Dividend\ Yield = \frac{Dividend}{Price}
+\]
+
+\subsection{Company Profile Measures}
+
+\textbf{Beta} \\
+Measure of a stock's sensitivity to overall market movements.
+\[
+\beta = \frac{Cov(R_{stock}, R_{market})}{Var(R_{market})}
+\]
+
+\textbf{Market Capitalization} \\
+Total market value of a company's outstanding shares.
+\[
+Market\ Cap = Price \times Shares\ Outstanding
+\]
+
+\subsection{Comparative Measures}
+
+\textbf{Relative Return vs Sector} \\
+Difference between a company's return and the average return of its sector.
+\[
+Relative\ Return = CAGR_{company} - CAGR_{sector}
+\]
+
+\subsection*{Notes}
+Ratio-based measures are aggregated using averages rather than sums. Measures are distributed across dashboards according to analytical depth: Executive (performance and risk), Deep Dive (behavior and valuation comparison), and Drill-Through (company-level inspection).
+
+\end{document}

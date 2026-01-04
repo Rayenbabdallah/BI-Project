@@ -1,0 +1,52 @@
+erDiagram
+  DIM_SECTORINDUSTRY ||--o{ DIM_COMPANY : "sector_id"
+  DIM_COMPANY ||--o{ FACT_STOCKPRICES : "symbol"
+  DIM_DATE ||--o{ FACT_STOCKPRICES : "date"
+
+  DIM_SECTORINDUSTRY {
+    INT sector_id PK
+    VARCHAR sector
+    VARCHAR industry
+  }
+
+  DIM_COMPANY {
+    VARCHAR symbol PK
+    VARCHAR company_name
+    INT sector_id FK
+    DECIMAL beta
+  }
+
+  DIM_DATE {
+    DATE date PK
+    INT day
+    INT month
+    VARCHAR month_name
+    INT quarter
+    INT year
+    VARCHAR weekday
+  }
+
+  DIM_METRICS {
+    INT metric_id PK
+    VARCHAR metric_name
+    VARCHAR metric_category
+    VARCHAR description
+  }
+
+  FACT_STOCKPRICES {
+    BIGINT fact_id PK
+    DATE date FK
+    VARCHAR symbol FK
+    DECIMAL open
+    DECIMAL high
+    DECIMAL low
+    DECIMAL close
+    DECIMAL adj_close
+    BIGINT volume
+    BIGINT market_cap
+    DECIMAL pe_ratio
+    DECIMAL pb_ratio
+    DECIMAL ps_ratio
+    DECIMAL dividend_yield
+  }
+ 

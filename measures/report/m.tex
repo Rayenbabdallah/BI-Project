@@ -1,0 +1,316 @@
+\documentclass[11pt]{article}
+
+% --------------------
+% Packages
+% --------------------
+\usepackage[T1]{fontenc}
+\usepackage{geometry}
+\usepackage{xcolor}
+\usepackage{listings}
+\geometry{margin=1in}
+
+% --------------------
+% DAX listings setup
+% --------------------
+\lstdefinelanguage{DAX}{
+  morekeywords={
+    VAR,RETURN,CALCULATE,FILTER,ALL,ALLSELECTED,ALLEXCEPT,
+    AVERAGEX,TOPN,MAX,MIN,SUM,STDEVX,P,IF,DIVIDE,POWER,
+    EARLIER,VALUES,FIRSTDATE,MINX,MAXX,YEAR
+  },
+  sensitive=true,
+  morecomment=[l]{//},
+  morestring=[b]"
+}
+
+\lstset{
+  language=DAX,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue},
+  commentstyle=\color{gray},
+  stringstyle=\color{red},
+  breaklines=true,
+  frame=single,
+  captionpos=b
+}
+
+\begin{document}
+
+\section*{Appendix A: Power BI DAX Measure Definitions}
+
+This appendix documents the exact DAX measures implemented in Power BI across the Executive Dashboard, Deep Dive Dashboard, and Company Drill-Through Dashboard. All measures are calculated on the \texttt{Fact\_StockPrices} fact table and related dimensions following a star schema design.
+
+% --------------------------------------------------
+\subsection*{Price Measures}
+
+\textbf{Adjusted Close Price}
+\begin{lstlisting}
+Adj Close Price :=
+MAX ( Fact_StockPrices[adj_close] )
+\end{lstlisting}
+
+% --------------------------------------------------
+\subsection*{Trend Indicators}
+
+\textbf{Moving Average (20-Day)}
+\begin{lstlisting}
+MA 20 :=
+AVERAGEX (
+    TOPN (
+        20,
+        FILTER (
+            ALL ( Dim_Date ),
+            Dim_Date[full_date] <= MAX ( Dim_Date[full_date] )
+        ),
+        Dim_Date[full_date],
+        DESC
+    ),
+    CALCULATE ( MAX ( Fact_StockPrices[close] ) )
+)
+\end{lstlisting}
+
+\textbf{Moving Average (50-Day)}
+\begin{lstlisting}
+MA 50 :=
+AVERAGEX (
+    TOPN (
+        50,
+        FILTER (
+            ALL ( Dim_Date ),
+            Dim_Date[full_date] <= MAX ( Dim_Date[full_date] )
+        ),
+        Dim_Date[full_date],
+        DESC
+    ),
+    CALCULATE ( MAX ( Fact_StockPrices[close] ) )
+)
+\end{lstlisting}
+
+% --------------------------------------------------
+\subsection*{Return Measures}
+
+\textbf{Daily Return}
+\begin{lstlisting}
+Daily Return :=
+VAR CurrentDateID =
+    MAX ( Fact_StockPrices[date_id] )
+VAR CurrentCompany =
+    MAX ( Fact_StockPrices[company_id] )
+VAR CurrentPrice =
+    MAX ( Fact_StockPrices[adj_close] )
+VAR PrevDateID =
+    CALCULATE (
+        MAX ( Fact_StockPrices[date_id] ),
+        FILTER (
+            ALLSELECTED ( Fact_StockPrices ),
+            Fact_StockPrices[company_id] = CurrentCompany
+                && Fact_StockPrices[date_id] < CurrentDateID
+        )
+    )
+VAR PrevPrice =
+    CALCULATE (
+        MAX ( Fact_StockPrices[adj_close] ),
+        FILTER (
+            ALLSELECTED ( Fact_StockPrices ),
+            Fact_StockPrices[company_id] = CurrentCompany
+                && Fact_StockPrices[date_id] = PrevDateID
+        )
+    )
+RETURN
+IF ( NOT ISBLANK ( PrevPrice ),
+     DIVIDE ( CurrentPrice - PrevPrice, PrevPrice ) )
+\end{lstlisting}
+
+\textbf{Year-to-Date Return (YTD)}
+\begin{lstlisting}
+YTD Return :=
+VAR EndPrice =
+    MAX ( Fact_StockPrices[adj_close] )
+VAR CurrentYear =
+    YEAR ( MAX ( Dim_Date[full_date] ) )
+VAR StartOfYearDate =
+    CALCULATE (
+        MIN ( Dim_Date[full_date] ),
+        FILTER (
+            ALL ( Dim_Date ),
+            YEAR ( Dim_Date[full_date] ) = CurrentYear
+        )
+    )
+VAR StartPrice =
+    CALCULATE (
+        MAX ( Fact_StockPrices[adj_close] ),
+        Dim_Date[full_date] = StartOfYearDate
+    )
+RETURN
+IF (
+    NOT ISBLANK ( StartPrice ),
+    DIVIDE ( EndPrice - StartPrice, StartPrice )
+)
+\end{lstlisting}
+
+\textbf{Cumulative Return}
+\begin{lstlisting}
+Cumulative Return :=
+VAR StartPrice =
+    CALCULATE (
+        MAX ( Fact_StockPrices[adj_close] ),
+        FIRSTDATE ( Dim_Date[full_date] ),
+        ALLSELECTED ( Dim_Date )
+    )
+VAR EndPrice =
+    MAX ( Fact_StockPrices[adj_close] )
+RETURN
+DIVIDE ( EndPrice - StartPrice, StartPrice )
+\end{lstlisting}
+
+\textbf{Compound Annual Growth Rate (CAGR)}
+\begin{lstlisting}
+CAGR :=
+VAR StartDate =
+    CALCULATE ( MIN ( Dim_Date[full_date] ), ALLSELECTED ( Dim_Date ) )
+VAR EndDate =
+    CALCULATE ( MAX ( Dim_Date[full_date] ), ALLSELECTED ( Dim_Date ) )
+VAR Years =
+    DATEDIFF ( StartDate, EndDate, DAY ) / 365.25
+VAR StartPrice =
+    CALCULATE (
+        MAX ( Fact_StockPrices[adj_close] ),
+        Dim_Date[full_date] = StartDate
+    )
+VAR EndPrice =
+    CALCULATE (
+        MAX ( Fact_StockPrices[adj_close] ),
+        Dim_Date[full_date] = EndDate
+    )
+RETURN
+POWER ( EndPrice / StartPrice, 1 / Years ) - 1
+\end{lstlisting}
+
+% --------------------------------------------------
+\subsection*{Risk Measures}
+
+\textbf{Rolling Volatility (30-Day, Annualized)}
+\begin{lstlisting}
+Rolling Volatility (30D) :=
+VAR CurrentDateID =
+    MAX ( Fact_StockPrices[date_id] )
+VAR CurrentCompany =
+    MAX ( Fact_StockPrices[company_id] )
+VAR Window =
+    TOPN (
+        30,
+        FILTER (
+            ALLSELECTED ( Fact_StockPrices ),
+            Fact_StockPrices[company_id] = CurrentCompany
+                && Fact_StockPrices[date_id] <= CurrentDateID
+        ),
+        Fact_StockPrices[date_id],
+        DESC
+    )
+RETURN
+STDEVX.P ( Window, [Daily Return] ) * SQRT ( 252 )
+\end{lstlisting}
+
+\textbf{Sharpe Ratio (Annualized, Risk-Free = 3.6\%)}
+\begin{lstlisting}
+Sharpe Ratio :=
+VAR RiskFree = 0.036
+VAR AvgDailyReturn =
+    AVERAGEX ( VALUES ( Dim_Date[full_date] ), [Daily Return] )
+VAR AnnualReturn =
+    AvgDailyReturn * 252
+VAR AnnualVolatility =
+    [Rolling Volatility (30D)]
+RETURN
+DIVIDE ( AnnualReturn - RiskFree, AnnualVolatility )
+\end{lstlisting}
+
+\textbf{Maximum Drawdown}
+\begin{lstlisting}
+Max Drawdown :=
+VAR Dates =
+    ALLSELECTED ( Dim_Date[full_date] )
+VAR DDTable =
+    ADDCOLUMNS (
+        Dates,
+        "Price", CALCULATE ( MAX ( Fact_StockPrices[adj_close] ) ),
+        "Peak",
+            CALCULATE (
+                MAXX (
+                    FILTER (
+                        Dates,
+                        Dim_Date[full_date]
+                            <= EARLIER ( Dim_Date[full_date] )
+                    ),
+                    CALCULATE ( MAX ( Fact_StockPrices[adj_close] ) )
+                )
+            )
+    )
+VAR MinDD =
+    MINX ( DDTable,
+           DIVIDE ( [Price] - [Peak], [Peak] ) )
+RETURN
+- MinDD
+\end{lstlisting}
+
+% --------------------------------------------------
+\subsection*{Valuation Measures}
+
+\textbf{Average P/E Ratio}
+\begin{lstlisting}
+Avg P/E :=
+AVERAGE ( Fact_StockPrices[pe_ratio] )
+\end{lstlisting}
+
+\textbf{Average P/B Ratio}
+\begin{lstlisting}
+Avg P/B :=
+AVERAGE ( Fact_StockPrices[pb_ratio] )
+\end{lstlisting}
+
+\textbf{Average P/S Ratio}
+\begin{lstlisting}
+Avg P/S :=
+AVERAGE ( Fact_StockPrices[ps_ratio] )
+\end{lstlisting}
+
+\textbf{Average Dividend Yield}
+\begin{lstlisting}
+Avg Dividend Yield :=
+AVERAGE ( Fact_StockPrices[dividend_yield] )
+\end{lstlisting}
+
+% --------------------------------------------------
+\subsection*{Company Profile Measures}
+
+\textbf{Beta}
+\begin{lstlisting}
+Beta :=
+AVERAGE ( Dim_Company[beta] )
+\end{lstlisting}
+
+\textbf{Average Market Capitalization}
+\begin{lstlisting}
+Avg Market Cap :=
+AVERAGE ( Fact_StockPrices[market_cap] )
+\end{lstlisting}
+
+% --------------------------------------------------
+\subsection*{Comparative Measures}
+
+\textbf{Sector Average CAGR}
+\begin{lstlisting}
+Sector Avg CAGR :=
+CALCULATE (
+    [CAGR],
+    ALLEXCEPT ( Dim_Sector, Dim_Sector[sector] )
+)
+\end{lstlisting}
+
+\textbf{Relative Return vs Sector}
+\begin{lstlisting}
+Relative Return vs Sector :=
+[CAGR] - [Sector Avg CAGR]
+\end{lstlisting}
+
+\end{document}
